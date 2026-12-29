@@ -1,0 +1,13 @@
+# Butterflies 3D
+
+Three-dimensional butterflies with detailed procedural textures, gentle wing flaps, precise flower perching, free flight, and pollination.
+
+## Features
+- Three natural species (`monarch`, `morpho`, and `swallowtail`) painted at runtime via `core.encode_png` and `core.encode_base64`.
+- Adaptive flower perching using each flower's `selection_box` and `visual_scale`.
+- Short-term flower memory, high-altitude exploratory flights, and 3D obstacle avoidance.
+- Gentle pollination, natural pollen clearing during flight, species-diverse spawning, and distance despawning.
+- Optional capture compatibility with existing net items (`fireflies:bug_net` and `mobs:net`).
+
+## License
+MIT (code and procedurally generated textures).
