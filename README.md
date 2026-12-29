@@ -11,3 +11,6 @@ Three-dimensional butterflies with detailed procedural textures, gentle wing fla
 
 ## License
 MIT (code and procedurally generated textures).
+
+## AI Disclosure
+Code structure and procedural texture generation were developed with AI assistance (Google Gemini) and reviewed, tested, and refined in Luanti by 1K0sm0s1.
