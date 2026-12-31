@@ -4,6 +4,29 @@ local MOD = B.MOD
 -- =========================================================================
 -- 3. ENTIDADES (ASAS E CORPO PRINCIPAL)
 -- =========================================================================
+local function sync_wings(self, pos)
+	if not self._wing_obj or not self._wing_obj:get_luaentity() then
+		return
+	end
+	local p = pos or self.object:get_pos()
+	if p then
+		self._wing_obj:set_pos(p)
+	end
+	self._wing_obj:set_velocity(self.object:get_velocity() or { x = 0, y = 0, z = 0 })
+	self._wing_obj:set_yaw(self.object:get_yaw() or 0)
+end
+
+local function steer_and_sync(self, pos, target, speed, dtime)
+	local dist = B.steer_towards(self, pos, target, speed, dtime)
+	local vel = self.object:get_velocity()
+	local base_yaw = (vel and (vel.x * vel.x + vel.z * vel.z) > 0.0001)
+		and core.dir_to_yaw({ x = vel.x, y = 0, z = vel.z })
+		or (self.object:get_yaw() or 0)
+	self.object:set_yaw(base_yaw)
+	sync_wings(self, pos)
+	return dist
+end
+
 local function remove_butterfly(self)
 	if self._wing_obj then
 		self._wing_obj:remove()
@@ -27,12 +50,6 @@ core.register_entity(MOD .. ":wings", {
 		local owner = self._owner
 		if not owner or not owner:get_luaentity() then
 			self.object:remove()
-			return
-		end
-		local pos = owner:get_pos()
-		if pos then
-			self.object:set_pos(pos)
-			self.object:set_yaw(owner:get_yaw() or 0)
 		end
 	end,
 })
@@ -53,6 +70,7 @@ local function set_pose(self, perched, wing_pose)
 		if obj then
 			obj:get_luaentity()._owner = self.object
 			obj:set_yaw(self.object:get_yaw() or 0)
+			obj:set_velocity(self.object:get_velocity() or { x = 0, y = 0, z = 0 })
 			self._wing_obj = obj
 		end
 	end
@@ -175,9 +193,10 @@ core.register_entity(MOD .. ":butterfly", {
 			end
 			if self._target_flower then
 				local perch = B.get_flower_perch_pos(self._target_flower)
-				if B.steer_towards(self, pos, perch, 0.9, dtime) <= 0.30 then
+				if steer_and_sync(self, pos, perch, 0.9, dtime) <= 0.30 then
 					self.object:set_pos(perch)
 					self.object:set_velocity({ x = 0, y = 0, z = 0 })
+					sync_wings(self, perch)
 					set_pose(self, true, "closed")
 				else
 					flap_slow(self, dtime, 0.20)
@@ -186,6 +205,7 @@ core.register_entity(MOD .. ":butterfly", {
 			end
 			flap_slow(self, dtime, 0.24)
 			self.object:set_velocity({ x = 0, y = 0, z = 0 })
+			sync_wings(self, pos)
 			return
 		end
 
@@ -194,7 +214,11 @@ core.register_entity(MOD .. ":butterfly", {
 			self.object:set_velocity({ x = 0, y = 0, z = 0 })
 
 			if self._target_flower then
-				self.object:set_pos(B.get_flower_perch_pos(self._target_flower))
+				local perch = B.get_flower_perch_pos(self._target_flower)
+				self.object:set_pos(perch)
+				sync_wings(self, perch)
+			else
+				sync_wings(self, pos)
 			end
 
 			self._breathe_t = (self._breathe_t or 0) + dtime
@@ -239,7 +263,7 @@ core.register_entity(MOD .. ":butterfly", {
 		if self._cruise_target then
 			self._cruise_timer = (self._cruise_timer or 5) - dtime
 			flap_slow(self, dtime, 0.17)
-			local dist = B.steer_towards(self, pos, self._cruise_target, 1.35, dtime)
+			local dist = steer_and_sync(self, pos, self._cruise_target, 1.35, dtime)
 
 			if dist <= 1.5 or self._cruise_timer <= 0 then
 				self._cruise_target = nil
@@ -269,9 +293,10 @@ core.register_entity(MOD .. ":butterfly", {
 			local tip = B.get_flower_perch_pos(self._target_flower)
 			flap_slow(self, dtime, 0.16)
 			local speed = vector.distance(pos, tip) < 1.4 and 0.65 or 1.2
-			if B.steer_towards(self, pos, tip, speed, dtime) <= 0.28 then
+			if steer_and_sync(self, pos, tip, speed, dtime) <= 0.28 then
 				self.object:set_pos(tip)
 				self.object:set_velocity({ x = 0, y = 0, z = 0 })
+				sync_wings(self, tip)
 				self._perching = 2.6 + math.random() * 1.4
 				self._perch_open = false
 				self._breathe_t = 0
@@ -290,7 +315,7 @@ core.register_entity(MOD .. ":butterfly", {
 				z = pos.z + math.sin(yaw) * 6,
 			}
 		end
-		if B.steer_towards(self, pos, self._wander_target, 0.9, dtime) < 1.2 then
+		if steer_and_sync(self, pos, self._wander_target, 0.9, dtime) < 1.2 then
 			self._wander_target = nil
 		end
 
