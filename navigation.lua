@@ -5,9 +5,6 @@ local B = butterflies3d
 -- =========================================================================
 B.DESPAWN_RADIUS = 38
 
-local last_pollination_by_cell = {}
-local POLLINATION_COOLDOWN = 180
-
 function B.nearest_player_dist(pos)
 	local best = math.huge
 	for _, player in ipairs(core.get_connected_players()) do
@@ -77,10 +74,6 @@ end
 function B.is_flower_node(pos)
 	local name = core.get_node(pos).name
 	return core.get_item_group(name, "flower") > 0
-end
-
-local function is_flowerbed_node(name)
-	return name:sub(1, 11) == "flowerbeds:"
 end
 
 local function pos_key(p)
@@ -175,12 +168,6 @@ function B.find_next_flower(self, pos, min_dist, max_dist)
 		return nil
 	end
 
-	local cur_below = core.get_node({
-		x = math.floor(pos.x + 0.5),
-		y = math.floor(pos.y - 0.6),
-		z = math.floor(pos.z + 0.5),
-	}).name
-	local cur_is_bed = is_flowerbed_node(cur_below)
 	local req_min = min_dist or 0.6
 	local floor_dist = (req_min >= 4) and req_min or 0.6
 
@@ -189,9 +176,7 @@ function B.find_next_flower(self, pos, min_dist, max_dist)
 		if not was_recently_visited(self, f) and not is_flower_claimed_by_other(self, f) then
 			local d = vector.distance(pos, f)
 			if d >= floor_dist then
-				local below = core.get_node({ x = f.x, y = f.y - 1, z = f.z }).name
-				local same_bed_bonus = (cur_is_bed and d <= 2.5 and is_flowerbed_node(below)) and -0.9 or 0
-				candidates[#candidates + 1] = { pos = f, score = d + same_bed_bonus }
+				candidates[#candidates + 1] = { pos = f, score = d }
 			end
 		end
 	end
@@ -284,15 +269,9 @@ function B.start_high_flight(self, pos)
 end
 
 function B.try_pollinate_neighbor(flower_pos)
-	local now = core.get_gametime() or 0
-	local cell = math.floor(flower_pos.x / 8) .. "," .. math.floor(flower_pos.z / 8)
-	if last_pollination_by_cell[cell] and (now - last_pollination_by_cell[cell]) < POLLINATION_COOLDOWN then
+	if math.random(12) ~= 1 then
 		return
 	end
-	if math.random(40) ~= 1 then
-		return
-	end
-
 	local flower_name = core.get_node(flower_pos).name
 	if core.get_item_group(flower_name, "flower") == 0 then
 		return
@@ -302,48 +281,7 @@ function B.try_pollinate_neighbor(flower_pos)
 		{ x = flower_pos.x + 5, y = flower_pos.y + 2, z = flower_pos.z + 5 },
 		{ "group:flower" }
 	)
-	if #nearby_flowers >= 4 then
-		return
-	end
-
-	local other_species = {}
-	local seen = { [flower_name] = true }
-	for _, fpos in ipairs(nearby_flowers) do
-		local fname = core.get_node(fpos).name
-		if not seen[fname] then
-			seen[fname] = true
-			other_species[#other_species + 1] = fname
-		end
-	end
-
-	local bed_spots = {}
-	for dy = -1, 1 do
-		for dx = -2, 2 do
-			for dz = -2, 2 do
-				if dx ~= 0 or dy ~= 0 or dz ~= 0 then
-					local cand = {
-						x = flower_pos.x + dx,
-						y = flower_pos.y + dy,
-						z = flower_pos.z + dz,
-					}
-					if core.get_node(cand).name == "air" then
-						local below = core.get_node({ x = cand.x, y = cand.y - 1, z = cand.z }).name
-						if is_flowerbed_node(below) then
-							bed_spots[#bed_spots + 1] = cand
-						end
-					end
-				end
-			end
-		end
-	end
-
-	if #bed_spots > 0 then
-		if #other_species == 0 then
-			return
-		end
-		local chosen = other_species[math.random(#other_species)]
-		core.set_node(bed_spots[math.random(#bed_spots)], { name = chosen })
-		last_pollination_by_cell[cell] = now
+	if #nearby_flowers >= 5 then
 		return
 	end
 
@@ -358,7 +296,6 @@ function B.try_pollinate_neighbor(flower_pos)
 	local below = core.get_node({ x = cand.x, y = cand.y - 1, z = cand.z }).name
 	if core.get_item_group(below, "soil") > 0 then
 		core.set_node(cand, { name = flower_name })
-		last_pollination_by_cell[cell] = now
 	end
 end
 
